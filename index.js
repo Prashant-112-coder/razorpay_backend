@@ -984,19 +984,28 @@ app.use((err, req, res, next) => {
   });
 });
 
-async function start() {
-  try {
-    await initializeDatabase();
-    app.listen(PORT, () => {
-      console.log("Server running on port", PORT);
-      console.log(`Razorpay configured: ${Boolean(razorpay)}`);
-      console.log(`Webhook configured: ${Boolean(RAZORPAY_WEBHOOK_SECRET)}`);
-      console.log(`Database configured: ${Boolean(db)}`);
-    });
-  } catch (error) {
-    console.error("Startup failed:", error.message);
-    process.exit(1);
-  }
+// Keep the HTTP service available even if PostgreSQL is temporarily unreachable.
+// Public catalogue and free-template routes do not depend on the database.
+if (db) {
+  db.on("error", (error) => {
+    console.error("PostgreSQL pool error:", error.message);
+  });
 }
 
-start();
+const server = app.listen(PORT, () => {
+  console.log("Server running on port", PORT);
+  console.log(`Razorpay configured: ${Boolean(razorpay)}`);
+  console.log(`Webhook configured: ${Boolean(RAZORPAY_WEBHOOK_SECRET)}`);
+  console.log(`Database configured: ${Boolean(db)}`);
+
+  initializeDatabase()
+    .then(() => console.log("Database initialization completed."))
+    .catch((error) => {
+      console.error("Database initialization failed; public catalogue remains available:", error.message);
+    });
+});
+
+server.on("error", (error) => {
+  console.error("HTTP server error:", error.message);
+  process.exitCode = 1;
+});
