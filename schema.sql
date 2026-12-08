@@ -98,3 +98,15 @@ on conflict (id) do update set
   active = excluded.active,
   download_path = excluded.download_path,
   updated_at = now();
+
+ 
+-- UPI checkout: safe to run repeatedly during backend startup.
+alter table orders add column if not exists payment_method text not null default 'RAZORPAY';
+alter table orders add column if not exists upi_status text;
+alter table orders add column if not exists upi_transaction_id text;
+alter table orders add column if not exists upi_submitted_at timestamptz;
+alter table orders add column if not exists upi_reviewed_at timestamptz;
+alter table orders add column if not exists upi_reviewed_by text;
+alter table orders add column if not exists access_token_hash text;
+create unique index if not exists idx_orders_upi_transaction_id_unique on orders(upi_transaction_id) where upi_transaction_id is not null;
+create index if not exists idx_orders_upi_review_queue on orders(payment_method,upi_status,created_at desc);
