@@ -264,6 +264,9 @@ app.use(cors({
   credentials: true
 }));
 
+// UPI payment and protected admin-review routes.
+app.use(require("./upi"));
+
 app.use((err, req, res, next) => {
   if (err?.message === "Origin not allowed by CORS.") {
     return res.status(403).json({
@@ -545,19 +548,7 @@ app.get("/api/razorpay-key", (req, res) => {
 });
 
 app.get("/free-download/:productId", (req, res) => {
-  const product = getProduct(req.params.productId);
-  if (!product) {
-    return res.status(404).send("This product is unavailable.");
-  }
-
-  const filePath = path.resolve(__dirname, "products", product.downloadPath);
-  const productRoot = path.resolve(__dirname, "products");
-  if (!filePath.startsWith(productRoot + path.sep) || !fs.existsSync(filePath)) {
-    return res.status(404).send("This product is temporarily unavailable.");
-  }
-
-  res.setHeader("Content-Disposition", `attachment; filename="ResumeCraft-${product.id}.html"`);
-  return res.sendFile(filePath);
+  return res.status(403).send("Templates require a verified purchase. Please use Razorpay or UPI checkout.");
 });
 
 app.get("/api/products", async (req, res) => {
